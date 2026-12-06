@@ -447,8 +447,9 @@ def build_book_page(b: dict, books: list) -> None:
         scene = BOOK_SCENES.get(b["no"])
         if scene:
             slug, year, image, caption = scene
+            cache_bust = "?v=2" if image == "peru-01.jpg" else ""
             scene_block = f"""<aside class="book-scene" aria-label="书边影像">
-  <a href="../../photos/{slug}/"><img src="../../img/countries/{image}" alt="{html.escape(caption)}" width="800" height="1000" loading="lazy" decoding="async"></a>
+  <a href="../../photos/{slug}/"><img src="../../img/countries/{image}{cache_bust}" alt="{html.escape(caption)}" width="800" height="1000" loading="lazy" decoding="async"></a>
   <div>
     <p class="scene-label">书边影像 · {year} · {COUNTRY_NAMES.get(slug, slug.split('-')[0].title())}</p>
     <blockquote>{html.escape(caption)}</blockquote>
@@ -873,13 +874,14 @@ def photo_page(c: dict, prev_c, next_c) -> str:
     figs = []
     for fn, cap, ratio in c["photos"]:
         stem = fn.rsplit(".", 1)[0]
+        cache_bust = "?v=2" if fn == "peru-01.jpg" else ""
         width, height = (800, 1000) if ratio == "tall" else (1200, 800)
         # 两档：800w / 1600w（图未生成时浏览器回落原图）
-        srcset = (f'../../img/countries/w800/{stem}.webp 800w, '
-                  f'../../img/countries/w1600/{stem}.webp 1600w')
+        srcset = (f'../../img/countries/w800/{stem}.webp{cache_bust} 800w, '
+                  f'../../img/countries/w1600/{stem}.webp{cache_bust} 1600w')
         figs.append(f"""      <figure class="{ratio}">
-        <a href="../../img/countries/{fn}" target="_blank" rel="noopener">
-          <img loading="lazy" src="../../img/countries/{fn}"
+        <a href="../../img/countries/{fn}{cache_bust}" target="_blank" rel="noopener">
+          <img loading="lazy" src="../../img/countries/{fn}{cache_bust}"
                srcset="{srcset}" sizes="(max-width:820px) 92vw, 720px"
                width="{width}" height="{height}"
                alt="{html.escape(cap)}">
@@ -907,7 +909,10 @@ def photo_page(c: dict, prev_c, next_c) -> str:
         "url": url,
         "inLanguage": "zh-CN",
         "author": {"@type": "Person", "name": "泉森"},
-        "image": [f"{SITE}/img/countries/{fn}" for fn, _, _ in c["photos"]],
+        "image": [
+            f"{SITE}/img/countries/{fn}" + ("?v=2" if fn == "peru-01.jpg" else "")
+            for fn, _, _ in c["photos"]
+        ],
     }
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -915,7 +920,7 @@ def photo_page(c: dict, prev_c, next_c) -> str:
 {HARDENING_META}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-{OG_BLOCK.format(desc=c["lead"], ogtype="article", title=f'{c["name"]} · {c["year"]} · 半亩方塘', url=url, image=f"{SITE}/img/countries/{c['photos'][0][0]}")}
+{OG_BLOCK.format(desc=c["lead"], ogtype="article", title=f'{c["name"]} · {c["year"]} · 半亩方塘', url=url, image=f"{SITE}/img/countries/{c['photos'][0][0]}" + ("?v=2" if c["photos"][0][0] == "peru-01.jpg" else ""))}
 {schema_tag("photo-gallery", gallery_schema)}
 <link rel="alternate" type="application/rss+xml" title="半亩方塘 · 重温百部名著" href="../../feed.xml">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32.png">
@@ -1149,6 +1154,11 @@ def build_sitemap(books: list) -> None:
     add(f"{SITE}/photos/", git_lastmod(ROOT / "photos" / "index.html"), "0.9", "weekly")
     for c in COUNTRIES:
         add(f"{SITE}/photos/{c['slug']}/", git_lastmod(ROOT / "build.py"), "0.7")
+    travel_root = ROOT / "travel"
+    if travel_root.exists():
+        for p in sorted(travel_root.rglob("index.html")):
+            rel_dir = p.parent.relative_to(ROOT).as_posix()
+            add(f"{SITE}/{rel_dir}/", git_lastmod(p), "0.7")
     about = ROOT / "about" / "index.html"
     if about.exists():
         add(f"{SITE}/about/", git_lastmod(about), "0.6", "yearly")
